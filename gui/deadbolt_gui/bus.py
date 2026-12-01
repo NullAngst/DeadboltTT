@@ -18,6 +18,7 @@ from PyQt6.QtDBus import (
     QDBusMessage,
     QDBusPendingCall,
     QDBusPendingCallWatcher,
+    QDBusPendingReply,
     QDBusServiceWatcher,
 )
 
@@ -105,7 +106,9 @@ class Daemon(QObject):
 
         def done(watcher: QDBusPendingCallWatcher):
             self._watchers.discard(watcher)
-            reply = watcher.reply()
+            # PyQt6 has no QDBusPendingCall.reply(); the reply message comes
+            # through QDBusPendingReply, which wraps the finished call.
+            reply = QDBusPendingReply(watcher).reply()
             watcher.deleteLater()
             if reply.type() == QDBusMessage.MessageType.ErrorMessage:
                 if err:

@@ -41,7 +41,7 @@ The full per-tool table lives in `data/packages.toml`. Supporting another distro
 ### From a package (Debian, Ubuntu, Kubuntu, Fedora, openSUSE)
 
 1. Download the `.deb` or `.rpm` for your system from the Releases page. `deadbolt` is the desktop version, `deadbolt-server` is the daemon, TUI and CLI with no GUI files.
-2. Install it with your package manager, since that pulls in ClamAV and polkit for you: `sudo apt install ./deadbolt_0.1.0_amd64.deb`, or `sudo dnf install ./deadbolt-0.1.0-1.x86_64.rpm`, or whichever fits.
+2. Install it with your package manager, since that pulls in ClamAV and polkit for you: `sudo apt install ./deadbolt_1.2.0_amd64.deb`, or `sudo dnf install ./deadbolt-1.2.0-1.x86_64.rpm`, or whichever fits.
 3. Open Deadbolt from your app menu. The first-run wizard starts by itself.
 4. Walk through the wizard. It checks the kernel, takes over clamd, updates signatures, plants canary files for the shield, sets up OpenSnitch if you have it, and asks about the tray and the weekly scan. On a server, run `sudo deadboltctl setup` instead (add `--yes` to accept the OpenSnitch change without a prompt).
 
@@ -177,6 +177,17 @@ Packages: your package manager updates Deadbolt like anything else. ClamAV and O
 Source installs: `git pull`, `cargo build --release`, `sudo bash packaging/install.sh`. The install step restarts the daemon so the new binaries take over.
 
 Maintenance, monthly review and changelog: `maintenance.md`, `docs/MONTHLY_REVIEW.md`, `changes.md`.
+
+## Making a release
+
+GitHub Actions builds the .deb, .rpm, source tarball and SHA256SUMS. It only builds when you run it by hand, never on a tag push.
+
+1. Go to Releases, click Draft a new release.
+2. Create a new tag there, like `v1.2.0`, and publish the release.
+3. Go to Actions and click the Release workflow.
+4. Click Run workflow, pick that tag under "Use workflow from", and run it.
+
+The workflow builds from that tag and attaches the files to the release you just published. It stops with a plain message if you picked a branch instead of a tag, or if no release exists for the tag yet. Running it again on the same tag replaces the files.
 
 ## License
 

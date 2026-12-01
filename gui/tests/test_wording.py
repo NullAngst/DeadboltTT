@@ -36,3 +36,10 @@ def test_sizes_and_age():
     assert wording.size(2048) == "2.0 KB"
     assert wording.age(30) == "just now"
     assert wording.age(3 * 86400) == "3 days ago"
+
+
+def test_banner_while_status_pending():
+    level, text, fix = wording.banner(None, True)
+    assert level == "amber"
+    assert fix == ""
+    assert "not running" not in text

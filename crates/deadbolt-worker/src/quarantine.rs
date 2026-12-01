@@ -7,7 +7,7 @@ use deadbolt_common::types::{QuarantineItem, Source, now};
 use nix::sys::stat::{Mode, fchmod, futimens};
 use nix::sys::time::TimeSpec;
 use nix::unistd::{Gid, Uid, fchown};
-use rand::RngCore;
+use rand::Rng;
 use sha2::{Digest, Sha256};
 use std::ffi::OsString;
 use std::fs::File;

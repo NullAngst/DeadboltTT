@@ -1,0 +1,9 @@
+# Build output
+/target/
+/dist/
+# CI and releases run `cargo update` first, so the lock file is not kept.
+/Cargo.lock
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/

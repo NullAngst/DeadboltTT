@@ -70,8 +70,11 @@ def size(n: int) -> str:
 
 def banner(status: dict | None, daemon_up: bool) -> tuple[str, str, str]:
     """(level, text, fix) for the dashboard banner and the tray icon."""
-    if not daemon_up or status is None:
+    if not daemon_up:
         return ("red", "At risk: the Deadbolt service is not running.", "start-daemon")
+    if status is None:
+        # Up, but the first GetStatus reply (or its password prompt) is still pending.
+        return ("amber", "Checking protection status...", "")
     return (status.get("level", "red"), status.get("reason", ""), status.get("fix", ""))
 
 

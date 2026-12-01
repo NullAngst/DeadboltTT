@@ -57,6 +57,10 @@ class Page(QWidget):
         outer.addWidget(scroll)
 
     def call(self, iface, method, *args, ok=None, raw=False):
+        if not self.ctx.daemon.up:
+            # The banner already says so. No popup per page switch.
+            self.ctx.info("The Deadbolt service is not running.")
+            return
         self.ctx.daemon.call(iface, method, *args, ok=ok, err=self.ctx.error, raw=raw)
 
     def refresh(self):
@@ -416,7 +420,7 @@ class ProtectionPage(Page):
         sl.addLayout(row)
         sl.addWidget(self.marks)
         sl.addWidget(self.canary_label)
-        sl.addWidget(replant)
+        sl.addWidget(replant, alignment=Qt.AlignmentFlag.AlignLeft)
         sl.addWidget(
             note(
                 "The shield catches the pattern after it starts: the first handful of files get hit "
@@ -685,6 +689,9 @@ class NetworkPage(Page):
         bl.addWidget(self.recent)
         self.lay.addWidget(self.body)
         self.lay.addStretch(1)
+        # Neither shows until the daemon says whether OpenSnitch is there.
+        self.unavailable.hide()
+        self.body.hide()
         self.apps: list[dict] = []
         self.timer = QTimer(self)
         self.timer.setInterval(2000)
@@ -699,6 +706,11 @@ class NetworkPage(Page):
         self.timer.stop()
 
     def refresh(self):
+        if not self.ctx.daemon.up:
+            self.unavailable.hide()
+            self.body.hide()
+            return
+
         def avail(ok):
             self.unavailable.setVisible(not ok)
             self.body.setVisible(bool(ok))
@@ -709,7 +721,7 @@ class NetworkPage(Page):
         self.call("Network", "Available", ok=avail)
 
     def _poll(self):
-        if not self.body.isVisible():
+        if not self.body.isVisible() or not self.ctx.daemon.up:
             return
         self.call(
             "Network",
@@ -1156,6 +1168,8 @@ class SettingsPage(Page):
         self.sched = {}
         for prof in ["quick", "home", "full", "custom"]:
             row = QHBoxLayout()
+            # No inner margins, so the form label lines up with the row.
+            row.setContentsMargins(0, 0, 0, 0)
             en = QCheckBox("On")
             cal = QLineEdit()
             cal.setPlaceholderText("systemd OnCalendar, e.g. Sun *-*-* 03:00:00")
@@ -1295,7 +1309,14 @@ class SettingsPage(Page):
         self.ctx.reqs = r
         rows = []
         for x in r["rows"]:
-            state = "Missing" if not x["installed"] else ("Stopped" if x["running"] is False else "Installed")
+            if not x["installed"]:
+                state = "Missing"
+            elif x["running"] is False:
+                state = "Stopped"
+            elif x["install_hint"]:
+                state = "Too old"
+            else:
+                state = "Installed"
             rows.append(
                 [
                     x["tool"],
