@@ -27,7 +27,7 @@ jobs:
       - name: System packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck python3-pyqt6 python3-pytest pipx
+          sudo apt-get install -y --no-install-recommends shellcheck python3-pyqt6 python3-pytest pipx jq dbus-daemon
 
       - uses: taiki-e/install-action@v2
         with:
@@ -51,7 +51,11 @@ jobs:
       # ENOSYS, so this exercises the per-component fallback.
       - name: Worker tests under the unit's seccomp settings
         run: |
-          bin=$(cargo test -p deadbolt-worker --no-run 2>&1 | grep -o 'target/debug/deps/deadbolt_worker-[0-9a-f]*' | tail -n 1)
+          # Ask cargo for the path instead of grepping its human output, since
+          # where cargo puts test binaries is not fixed between releases.
+          bin=$(cargo test -p deadbolt-worker --no-run --message-format=json \
+            | jq -r 'select(.reason == "compiler-artifact" and .profile.test == true and .executable != null) | .executable' \
+            | tail -n 1)
           test -n "$bin" || { printf 'could not find the deadbolt-worker test binary\n' >&2; exit 1; }
           unit="deadbolt-worker-seccomp-test-$GITHUB_RUN_ID"
           # Not --quiet: when the unit fails, systemd-run's summary says how.
@@ -61,7 +65,7 @@ jobs:
             -p SystemCallFilter=@system-service \
             -p SystemCallErrorNumber=EPERM \
             -p WorkingDirectory="$PWD" \
-            "$PWD/$bin"; then
+            "$bin"; then
             sudo journalctl -u "$unit" --no-pager | tail -n 60
             exit 1
           fi
