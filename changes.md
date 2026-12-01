@@ -1,5 +1,12 @@
 # Changes
 
+2026.12.01 - Docs
+
+* New "Uninstall" section in the README: what removing the package undoes on its own, what to do first (frozen apps, quarantine), removal with apt, dnf, zypper and from source, keeping ClamAV (mark it manual, unmask, enable the distro units, clamonacc config), keeping OpenSnitch (mark it, put back the two settings the wizard changes when no UI is installed), and the leftovers to check by hand: canary files and `.hidden` lines, the `deadbolt-worker` user and group, per-user config and autostart, Thunar's custom action, the inotify limit, and the state an `apt remove` keeps on purpose
+* The source-install paragraph under Install points to the new section
+
+Reasons for changes: the README only covered removing a source install, in one line. The package scripts do most of the cleanup, but nothing told a user which pieces stay behind, or that `apt autoremove` takes ClamAV and OpenSnitch with it unless they're marked first.
+
 2026.12.01 - GUI crash fix, UI overhaul, dependency update
 
 * The desktop app no longer aborts ("IOT instruction (core dumped)") on the first reply from the daemon. `bus.py` read the reply with `QDBusPendingCallWatcher.reply()`, which PyQt6 does not have; it now goes through `QDBusPendingReply`
