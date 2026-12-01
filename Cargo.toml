@@ -11,12 +11,12 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.2.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/NullAngst/DeadboltTT"
 authors = ["Zack <zack98@protonmail.com>"]
-rust-version = "1.88"
+rust-version = "1.89"
 
 # Caret ranges only. CI runs `cargo update` before every release build.
 [workspace.dependencies]
@@ -24,16 +24,16 @@ anyhow = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml = "0.9"
+toml = "1"
 uuid = { version = "1", features = ["v4", "serde"] }
-sha2 = "0.10"
+sha2 = "0.11"
 hex = "0.4"
-rand = "0.9"
+rand = "0.10"
 time = { version = "0.3", features = ["formatting", "parsing", "macros", "serde"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 libc = "0.2"
-nix = { version = "0.31", features = ["socket", "uio", "fs", "user", "signal", "process", "mount"] }
+nix = { version = "0.32", features = ["socket", "uio", "fs", "user", "signal", "process", "mount"] }
 zbus = { version = "6", default-features = false, features = ["tokio", "proxy", "service", "tracing"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "signal", "process", "fs"] }
 regex = "1"

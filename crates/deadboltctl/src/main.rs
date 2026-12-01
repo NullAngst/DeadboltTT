@@ -573,6 +573,7 @@ async fn run(cli: Cli) -> Result<i32, ClientError> {
                 let state = match (row.installed, row.running) {
                     (false, _) => "MISSING",
                     (true, Some(false)) => "STOPPED",
+                    _ if !row.install_hint.is_empty() => "TOO OLD",
                     _ => "ok",
                 };
                 human.push_str(&format!(
@@ -592,6 +593,13 @@ async fn run(cli: Cli) -> Result<i32, ClientError> {
                     if k.ok { "ok" } else { "NO" },
                     k.detail
                 ));
+            }
+            for row in r
+                .rows
+                .iter()
+                .filter(|x| x.installed && !x.install_hint.is_empty())
+            {
+                human.push_str(&format!("\n{}: {}\n", row.tool, row.install_hint));
             }
             if !r.install_command.is_empty() {
                 human.push_str(&format!(

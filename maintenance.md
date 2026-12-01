@@ -6,17 +6,18 @@ How to check Deadbolt and keep it current every couple of months. The monthly se
 
 1. Pull and update crates: `git pull && cargo update`, since releases should ship current crates and nothing is pinned.
 2. Check for known-vulnerable crates: `cargo audit && cargo deny check`. A failure here blocks a release in CI too.
-3. Build and test: `cargo clippy --all-targets -- -D warnings && cargo test`, then `QT_QPA_PLATFORM=offscreen python3 -m pytest gui/`.
+3. Build and test: `cargo clippy --all-targets -- -D warnings && cargo test`, then `QT_QPA_PLATFORM=offscreen python3 -m pytest gui/`. `gui/tests/test_bus.py` starts a private `dbus-daemon` and runs the real window against `gui/tests/mock_daemon.py`, so it needs `dbus-daemon` installed (it skips without it). It is the test that catches a PyQt6 API change in the D-Bus reply path.
 4. Lint the rest: `pipx run ruff check gui/` (or whichever way you run ruff) and `shellcheck tools/deadbolt-shield-test scripts/*.sh packaging/*.sh packaging/scripts/*.sh`.
 5. Check ClamAV: `clamd --version` against the ClamAV releases page. If your distro is behind on a security fix, the dashboard says so ("a ClamAV security update is waiting"). Update through your package manager, never by bundling. After a ClamAV update, `deadboltctl doctor` should still show clamd ok and, on AppArmor systems, the "AppArmor profile deadbolt-clamd" kernel row ok.
-6. Check OpenSnitch: compare `opensnitchd -version` with its releases, and skim its issue tracker for rule-matching bugs.
+6. Check OpenSnitch: compare `opensnitchd -version` with its releases, and skim its issue tracker for rule-matching bugs. If CI moves to a newer OpenSnitch, raise `min_version` for opensnitchd in `data/packages.toml` to match, since that is what System requirements flags as too old.
 7. Check the GitHub Actions in `.github/workflows/`: for each `uses:` line, look at the action's repo for a new major version or a security notice, and bump the tag if there is one.
 8. Run the live tests on a real machine: `deadboltctl test eicar` and `deadboltctl test shield`. Both should pass.
 9. Look at near misses: `deadboltctl history --kind shield`. A legit tool scoring 50 to 99 again and again is a candidate for the allowlist, or a sign the scoring needs a look.
-10. Publish a release so the packages rebuild with current dependencies, and add an entry to `changes.md`. On GitHub: Releases, Draft a new release, new tag like `v0.x.y` (lowercase or uppercase v, then a number), Publish. The Release workflow builds and attaches the .deb, .rpm, source tarball and SHA256SUMS within a few minutes. If a release ends up without files, open Actions, Release, Run workflow, and enter its tag.
+10. Publish a release so the packages rebuild with current dependencies, and add an entry to `changes.md`. On GitHub: Releases, Draft a new release, create a new tag like `v1.3.0` (lowercase or uppercase v, then a number), Publish. Then Actions, Release, Run workflow, pick that tag under "Use workflow from", and run it. It builds from the tag and attaches the .deb, .rpm, source tarball and SHA256SUMS to that release. Same steps for a rebuild; the files get replaced.
 
 ## When something breaks
 
+- The window closes on its own: run `deadbolt` from a terminal. Errors inside the window print a traceback there and the window stays up, so the traceback names the file and line. Ctrl-C in that terminal quits right away.
 - Daemon won't start: `journalctl -u deadboltd -b`. The two refusals it prints on purpose are "inside a container" and a self-protection problem (one of its folders is writable by someone other than root). Fix the permission, don't loosen the check.
 - Red banner "Missing required packages": Settings, System requirements has the install command. Copy, paste, done. `deadboltctl doctor` prints the same table on a server.
 - Real-time says notify-only: the kernel lacks `CONFIG_FANOTIFY_ACCESS_PERMISSIONS`. Nothing to fix in Deadbolt.

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtGui import QAction
+from PyQt6.QtCore import QSize, QTimer
+from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -71,17 +71,32 @@ class MainWindow(QMainWindow):
         central = QWidget()
         outer = QVBoxLayout(central)
         outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        # Shown on every page but the Dashboard, which has its own banner.
         self.down_banner = Banner()
         self.down_banner.fix.connect(self.fix)
-        outer.addWidget(self.down_banner)
+        self.down_banner.hide()
+        self.down_wrap = QWidget()
+        wrap = QVBoxLayout(self.down_wrap)
+        wrap.setContentsMargins(12, 10, 12, 4)
+        wrap.addWidget(self.down_banner)
+        self.down_wrap.hide()
+        outer.addWidget(self.down_wrap)
         body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
         self.sidebar = QListWidget()
         self.sidebar.setObjectName("sidebar")
         self.sidebar.setFixedWidth(190)
-        from PyQt6.QtGui import QIcon
-
+        # Fixed row height. Left to the style, the selected row can come out
+        # taller than its neighbours and paint over them.
+        self.sidebar.setUniformItemSizes(True)
+        self.sidebar.setIconSize(QSize(18, 18))
+        row_h = max(34, self.sidebar.fontMetrics().height() + 16)
         for name, icon in PAGES:
-            self.sidebar.addItem(QListWidgetItem(QIcon.fromTheme(icon), name))
+            item = QListWidgetItem(QIcon.fromTheme(icon), name)
+            item.setSizeHint(QSize(0, row_h))
+            self.sidebar.addItem(item)
         self.stack = QStackedWidget()
         self.pages = {
             "Dashboard": Dashboard(self),
@@ -203,22 +218,26 @@ class MainWindow(QMainWindow):
 
     # ---------------- data
 
+    def _update_down_banner(self):
+        self.down_banner.dark = self.dark
+        self.down_banner.set(
+            "red",
+            "The Deadbolt service is not running. Nothing is protected right now.",
+            "start-daemon",
+            "Start",
+        )
+        show = not self.daemon.up and PAGES[self._current][0] != "Dashboard"
+        self.down_banner.setVisible(show)
+        self.down_wrap.setVisible(show)
+
     def reload(self):
         up = self.daemon.up
-        self.down_banner.dark = self.dark
+        self._update_down_banner()
         if not up:
-            self.down_banner.set(
-                "red",
-                "The Deadbolt service is not running. Nothing is protected right now.",
-                "start-daemon",
-                "Start",
-            )
-            self.down_banner.show()
             self.status = None
             self.update_tray()
             self.pages["Dashboard"].refresh()
             return
-        self.down_banner.hide()
 
         def got_status(st):
             first = self.status is None
@@ -255,6 +274,7 @@ class MainWindow(QMainWindow):
         self._current_page().hidden()
         self._current = idx
         self.stack.setCurrentIndex(idx)
+        self._update_down_banner()
         self._current_page().shown()
 
     # ---------------- signals

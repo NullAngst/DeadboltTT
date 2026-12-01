@@ -12,7 +12,6 @@ from PyQt6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
-    QWidget,
 )
 
 from . import theme
@@ -41,29 +40,40 @@ def note(text: str) -> QLabel:
     return lab
 
 
-class Banner(QWidget):
-    """Status banner: one line of reason, one fix button."""
+class Banner(QFrame):
+    """Status banner: one line of reason, one fix button, on one colored panel.
+
+    The color sits on the frame, not the label, so the text and the button
+    share one box instead of a colored label butting into a bare button.
+    """
 
     fix = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setObjectName("banner")
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setContentsMargins(14, 8, 8, 8)
+        lay.setSpacing(12)
         self.label = QLabel()
-        self.label.setObjectName("banner")
+        self.label.setObjectName("bannerText")
         self.label.setWordWrap(True)
         self.button = QPushButton()
         self.button.clicked.connect(lambda: self.fix.emit(self._fix))
         lay.addWidget(self.label, 1)
-        lay.addWidget(self.button)
+        lay.addWidget(self.button, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.setMinimumHeight(48)
         self._fix = ""
         self.dark = False
 
     def set(self, level: str, text: str, fix: str, fix_label: str):
-        bg = theme.status_colors(self.dark).get(level, theme.status_colors(self.dark)["red"])
+        colors = theme.status_colors(self.dark)
+        bg = colors.get(level, colors["red"])
         fg = theme.on_color(bg)
-        self.label.setStyleSheet(f"QLabel#banner {{ background: {bg}; color: {fg}; }}")
+        self.setStyleSheet(
+            f"QFrame#banner {{ background: {bg}; border: none; border-radius: 6px; }}"
+            f"QLabel#bannerText {{ background: transparent; color: {fg}; }}"
+        )
         self.label.setText(text)
         self._fix = fix
         self.button.setVisible(bool(fix))
@@ -111,7 +121,10 @@ def table(headers: list[str]) -> QTableWidget:
     t.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     t.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     t.verticalHeader().setVisible(False)
+    # Empty tables otherwise shrink every column to its header text.
+    t.horizontalHeader().setMinimumSectionSize(90)
     t.horizontalHeader().setStretchLastSection(True)
+    t.resizeColumnsToContents()
     t.setAlternatingRowColors(True)
     return t
 

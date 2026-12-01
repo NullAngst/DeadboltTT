@@ -29,6 +29,12 @@ pub struct Tool {
     pub hint: String,
     #[serde(default)]
     pub only: Vec<String>,
+    /// Oldest version Deadbolt is tested with. Older installs get a note.
+    #[serde(default)]
+    pub min_version: String,
+    /// Where to get a newer one, shown with that note.
+    #[serde(default)]
+    pub upgrade_hint: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -132,6 +138,24 @@ async fn version_of(bin: &str, args: &[String]) -> String {
         }
         _ => String::new(),
     }
+}
+
+/// The first dotted number in a version line ("opensnitchd 1.6.9" gives [1, 6, 9]).
+pub fn version_numbers(text: &str) -> Vec<u32> {
+    text.split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .find(|w| w.contains('.') && w.starts_with(|c: char| c.is_ascii_digit()))
+        .map(|w| w.split('.').map_while(|p| p.parse().ok()).collect())
+        .unwrap_or_default()
+}
+
+/// None when either side has no readable version, so an odd version line
+/// never produces a false warning.
+pub fn older_than(found: &str, min: &str) -> Option<bool> {
+    let (f, m) = (version_numbers(found), version_numbers(min));
+    if f.is_empty() || m.is_empty() {
+        return None;
+    }
+    Some(f < m)
 }
 
 pub fn kernel_release() -> String {
@@ -271,7 +295,17 @@ pub async fn check() -> RequirementsReport {
         if found.is_none() && !package.is_empty() && !missing.contains(&package) {
             missing.push(package.clone());
         }
-        let install_hint = if found.is_some() {
+        let too_old = found.is_some()
+            && !t.min_version.is_empty()
+            && older_than(&version, &t.min_version) == Some(true);
+        let install_hint = if too_old {
+            format!(
+                "Installed version is older than {}, the oldest Deadbolt is tested with. {}",
+                t.min_version, t.upgrade_hint
+            )
+            .trim_end()
+            .to_string()
+        } else if found.is_some() {
             String::new()
         } else if !t.hint.is_empty() {
             t.hint.clone()
@@ -321,6 +355,19 @@ mod tests {
         assert_eq!(c, "sudo apt install clamav-daemon lynis");
         assert_eq!(install_command("apt", &[]), "");
         assert_eq!(install_command("pacman", &["x".into()]), "sudo pacman -S x");
+    }
+
+    #[test]
+    fn min_versions() {
+        assert_eq!(version_numbers("opensnitchd 1.6.9"), vec![1, 6, 9]);
+        assert_eq!(version_numbers("v1.7.1-rc2"), vec![1, 7, 1]);
+        assert_eq!(older_than("1.6.9", "1.7.1"), Some(true));
+        assert_eq!(older_than("1.7.1", "1.7.1"), Some(false));
+        assert_eq!(older_than("1.10.0", "1.7.1"), Some(false));
+        assert_eq!(older_than("", "1.7.1"), None);
+        let p: Packages = toml::from_str(BUILTIN).unwrap();
+        let osn = p.tool.iter().find(|t| t.name == "opensnitchd").unwrap();
+        assert_eq!(osn.min_version, "1.7.1");
     }
 
     #[test]

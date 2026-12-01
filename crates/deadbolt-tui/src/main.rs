@@ -597,6 +597,8 @@ fn settings(f: &mut Frame, s: &State, area: Rect) {
                 "Missing"
             } else if x.running == Some(false) {
                 "Stopped"
+            } else if !x.install_hint.is_empty() {
+                "Too old"
             } else {
                 "Installed"
             };

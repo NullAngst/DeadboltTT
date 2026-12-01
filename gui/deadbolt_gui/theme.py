@@ -150,7 +150,7 @@ def stylesheet(dark: bool, accent_copper: str) -> str:
     """Secondary copper touches only. Copper never carries meaning."""
     return f"""
 QListWidget#sidebar {{ border: none; padding-top: 6px; outline: 0; }}
-QListWidget#sidebar::item {{ padding: 8px 10px; border-left: 3px solid transparent; }}
+QListWidget#sidebar::item {{ padding: 0px 10px; border: none; border-left: 3px solid transparent; }}
 QListWidget#sidebar::item:selected {{
     border-left: 3px solid {accent_copper};
     background: palette(highlight);
@@ -159,7 +159,7 @@ QListWidget#sidebar::item:selected {{
 QFrame#rule {{ color: {accent_copper}; background: {accent_copper}; max-height: 1px; border: none; }}
 QFrame#tile {{ border: 1px solid {accent_copper}; border-radius: 6px; }}
 QLabel#tileTitle {{ font-weight: 600; }}
-QLabel#banner {{ border-radius: 6px; padding: 12px 14px; font-size: 15px; font-weight: 600; }}
+QLabel#bannerText {{ font-size: 15px; font-weight: 600; }}
 QPushButton#bigScan {{ font-size: 16px; padding: 14px 28px; }}
 """
 

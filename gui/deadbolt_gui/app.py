@@ -9,7 +9,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import sys
+import traceback
 
 from PyQt6.QtCore import QByteArray
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
@@ -35,6 +37,16 @@ def hand_off(paths: list[str], show: bool) -> bool:
     return True
 
 
+def log_uncaught(kind, value, tb) -> None:
+    """Print an exception from a Qt slot instead of aborting.
+
+    With the default sys.excepthook, PyQt6 calls qFatal() on any exception
+    that escapes a slot, so one bad reply took the whole window down.
+    """
+    print("deadbolt: unexpected error, the window keeps running:", file=sys.stderr)
+    traceback.print_exception(kind, value, tb, file=sys.stderr)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="deadbolt", description="Deadbolt: Track and Terminate")
     p.add_argument("--tray", action="store_true", help="start hidden in the system tray")
@@ -49,6 +61,11 @@ def main() -> None:
             file=sys.stderr,
         )
         sys.exit(2)
+
+    sys.excepthook = log_uncaught
+    # Ctrl-C in a terminal quits right away. A Python SIGINT handler would only
+    # run the next time a slot runs, and then raise inside that slot.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
 
     app = QApplication([sys.argv[0], *qt_args])
     app.setApplicationName("Deadbolt")

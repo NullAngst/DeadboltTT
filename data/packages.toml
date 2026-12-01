@@ -4,6 +4,7 @@
 # binary:   what is looked up on PATH
 # version:  arguments that print a version on the first line (empty = presence only)
 # service:  systemd unit that must be running for the tool to count as working (optional)
+# min_version, upgrade_hint: oldest tested version, and where to get a newer one (optional)
 
 [[tool]]
 name = "clamd"
@@ -87,6 +88,9 @@ required = false
 feature = "Per-app network blocking"
 service = "opensnitch.service"
 packages = { apt = "opensnitch", dnf = "opensnitch", zypper = "opensnitch", pacman = "opensnitch" }
+# Some distros lag behind (Ubuntu 26.04 ships 1.6.9). CI tests against upstream.
+min_version = "1.7.1"
+upgrade_hint = "Newer packages: https://github.com/evilsocket/opensnitch/releases"
 
 [[tool]]
 name = "udisks2"

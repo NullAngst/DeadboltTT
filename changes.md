@@ -1,5 +1,27 @@
 # Changes
 
+2026.12.01 - GUI crash fix, UI overhaul, dependency update
+
+* The desktop app no longer aborts ("IOT instruction (core dumped)") on the first reply from the daemon. `bus.py` read the reply with `QDBusPendingCallWatcher.reply()`, which PyQt6 does not have; it now goes through `QDBusPendingReply`
+* Starting the service from the window works: the Start button no longer crashes the app when the daemon comes up
+* Errors inside the window print a traceback to the terminal and the window stays open, instead of PyQt6 aborting the whole process
+* Ctrl-C in the terminal quits the app right away instead of raising inside whatever slot ran next
+* The "service is not running" banner shows once: on the Dashboard it is the Dashboard's own banner, on every other page it sits at the top with margins instead of running edge to edge
+* Banners are one colored panel holding the text and the button, instead of a colored label butting into a bare button
+* Sidebar rows have a fixed height, so the selected row no longer paints over the row below it
+* Schedule rows in Settings line up with their labels, empty tables keep readable column headers, and the canary "Plant again" button no longer stretches the full width
+* While the daemon is up but its first status reply is still pending, the banner says "Checking protection status..." instead of claiming the service is not running
+* Pages do not pop up a "service not running" error box on every page switch while the daemon is down, and the Network page no longer shows both its "needs OpenSnitch" note and its app list at once
+* New GUI test `gui/tests/test_bus.py`: a private dbus-daemon, a stand-in daemon (`gui/tests/mock_daemon.py`), and the real window in a child process, covering every page, the daemon going away, the first-run wizard and the frozen-app dialog. It fails on the old `bus.py` with the same abort
+* System requirements flags OpenSnitch older than 1.7.1 as "Too old" with where to get a newer one (GUI, TUI and `deadboltctl doctor`). New optional `min_version` and `upgrade_hint` fields in `data/packages.toml`
+* Crates: toml 1, rand 0.10, sha2 0.11, nix 0.32. `rust-version` is 1.89, which zbus 6.6 already required
+* Actions: checkout v6, upload-artifact v7, download-artifact v8
+* The Release workflow only runs by hand: pick the release tag under "Use workflow from". It stops with a plain message on a branch or when no release exists for the tag, and stamps the tag's version into the binaries and the GUI so `--version` matches the package
+* CI runs on pushes to main and on pull requests, not on every branch and tag push
+* README has a "Making a release" section; `.gitignore` added
+
+Reasons for changes: the GUI crashed on launch with the daemon running and crashed again when Start brought the daemon up, because every D-Bus reply went through a method PyQt6 does not have. The existing window tests never had a daemon to answer, so no reply ever reached that code. The UI fixes come from the screenshot: two red banners saying the same thing, the top one flush against the window edges, and the selected sidebar row overlapping its neighbor. Ubuntu 26.04 ships OpenSnitch 1.6.9 while CI tests 1.7.1 and the README asks for 1.7.1, and nothing said so on a system with the older one. The binaries reported version 0.1.0 inside a 1.1.0 package. The release flow is the manual one used across these projects.
+
 2026.11.12 - Build and release
 
 * The Release workflow runs when a release is published on GitHub, instead of on a pushed tag matching `v*`
