@@ -52,14 +52,19 @@ jobs:
       - name: Worker tests under the unit's seccomp settings
         run: |
           bin=$(cargo test -p deadbolt-worker --no-run 2>&1 | grep -o 'target/debug/deps/deadbolt_worker-[0-9a-f]*' | tail -n 1)
-          test -n "$bin"
-          sudo systemd-run --wait --pipe --collect --quiet \
+          test -n "$bin" || { printf 'could not find the deadbolt-worker test binary\n' >&2; exit 1; }
+          unit="deadbolt-worker-seccomp-test-$GITHUB_RUN_ID"
+          # Not --quiet: when the unit fails, systemd-run's summary says how.
+          if ! sudo systemd-run --wait --pipe --collect --unit="$unit" \
             -p RestrictSUIDSGID=yes \
             -p SystemCallArchitectures=native \
             -p SystemCallFilter=@system-service \
             -p SystemCallErrorNumber=EPERM \
             -p WorkingDirectory="$PWD" \
-            "$PWD/$bin"
+            "$PWD/$bin"; then
+            sudo journalctl -u "$unit" --no-pager | tail -n 60
+            exit 1
+          fi
 
       - name: cargo audit
         run: cargo audit
