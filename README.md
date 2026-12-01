@@ -55,7 +55,7 @@ The package installs files and starts the daemon, but it turns no protection on 
 4. Install: `sudo bash packaging/install.sh`, or `sudo bash packaging/install.sh --server` for a headless box. Run it through `bash` since a GitHub web upload or a zip download can drop the execute bit.
 5. Run the wizard: open Deadbolt from the app menu, or `sudo deadboltctl setup` on a server.
 
-To remove a source install, `sudo bash packaging/uninstall.sh`. Add `--purge` to also remove settings, history and logs. It asks before it touches the quarantine folder.
+To remove Deadbolt, see Uninstall below.
 
 Immutable distros (Silverblue, Kinoite, SteamOS) and containers are out of scope for v1. The daemon refuses to start inside a container and says why, since fanotify and cgroup freezing behave differently there.
 
@@ -177,6 +177,57 @@ Packages: your package manager updates Deadbolt like anything else. ClamAV and O
 Source installs: `git pull`, `cargo build --release`, `sudo bash packaging/install.sh`. The install step restarts the daemon so the new binaries take over.
 
 Maintenance, monthly review and changelog: `maintenance.md`, `docs/MONTHLY_REVIEW.md`, `changes.md`.
+
+## Uninstall
+
+Removing the package undoes most of what Deadbolt did to your system on its own: it stops and disables every Deadbolt unit, unmounts the quarantine bind mount, unmasks the distro's ClamAV units, unloads its AppArmor profile, deletes its own OpenSnitch rule files (only the `*deadbolt-*` ones), and deletes the canary files it planted. What it leaves behind is below, along with how to keep ClamAV or OpenSnitch if you want them without Deadbolt.
+
+### 1. Before you remove anything
+
+1. Open Deadbolt and check the Dashboard for frozen apps. Kill or allow each one first, since a frozen app stays frozen after the daemon is gone. If you miss one, its record in `/var/lib/deadbolt/incidents` names its `cgroup` and `pid`. For a cgroup freeze, `echo 0 | sudo tee /sys/fs/cgroup/<cgroup>/cgroup.freeze` wakes it up. For a SIGSTOP freeze, `sudo kill -CONT <pid>` does.
+2. Look through Quarantine and restore anything you want back. The quarantined files are stored scrambled, so you can't just copy them out of the folder by hand later.
+3. Decide whether you're keeping ClamAV and OpenSnitch. If you are, do the first step of sections 3 and 4 before section 2, since autoremove takes them out otherwise.
+
+### 2. Remove Deadbolt
+
+I use apt, so in my case:
+
+1. `sudo apt purge deadbolt` (or `deadbolt-server` on a headless box). It asks whether to delete the quarantine folder too. Purge also removes `/etc/deadbolt`, `/var/log/deadbolt`, the history database, the incident records and the AppArmor profile file. Use `sudo apt remove deadbolt` instead if you might reinstall and want your settings and history kept in `/etc/deadbolt` and `/var/lib/deadbolt`.
+2. `sudo apt autoremove --purge`, which removes the packages that came in only for Deadbolt: ClamAV, clamdscan, OpenSnitch and its UI, and their libraries. READ THE LIST BEFORE YOU SAY YES. Autoremove also takes anything else on your system that was already orphaned, and it takes ClamAV and OpenSnitch unless you marked them in sections 3 and 4 first.
+
+Fedora: `sudo dnf remove deadbolt`. dnf removes the unneeded dependencies in the same step, so mark anything you're keeping first (sections 3 and 4). openSUSE: `sudo zypper remove --clean-deps deadbolt`, same rule. RPM has no purge, so remove the leftover state by hand afterward: `sudo rm -rf /etc/deadbolt /var/log/deadbolt /var/lib/deadbolt`. That last path includes the quarantine folder.
+
+Source install: `sudo bash packaging/uninstall.sh --purge`, run from your checkout. It asks about the quarantine folder. Leave off `--purge` to keep settings, history and quarantine. The backends you installed yourself stay installed; remove them with your package manager if you don't want them.
+
+### 3. Keeping ClamAV
+
+Deadbolt runs its own clamd and masks the distro's units so two copies don't each eat a gigabyte of RAM. Removal unmasks them, but it does not start them.
+
+1. Before autoremove, mark ClamAV as something you want: `sudo apt-mark manual clamav clamav-daemon clamav-freshclam`. On Fedora it's `sudo dnf mark user clamav clamd clamav-update` (`dnf mark install` on older dnf), or whichever names your distro uses.
+2. After removing Deadbolt, check they're unmasked: `systemctl is-enabled clamav-daemon`. If it still says `masked`, run `sudo systemctl unmask clamav-daemon clamav-clamonacc`. On Fedora the unit is `clamd@scan`.
+3. Start the distro's daemon and updater: `sudo systemctl enable --now clamav-daemon clamav-freshclam`. On Fedora, `sudo systemctl enable --now clamd@scan clamav-freshclam`.
+4. Real-time scanning is off at this point. Deadbolt was what drove clamonacc. If you want it back without Deadbolt, set `OnAccessIncludePath` in `/etc/clamav/clamd.conf` (could be `/etc/clamd.d/scan.conf`, depends on your distro) and `sudo systemctl enable --now clamav-clamonacc`.
+
+The signatures in `/var/lib/clamav` are shared, so they don't need downloading again.
+
+### 4. Keeping OpenSnitch
+
+1. Before autoremove: `sudo apt-mark manual opensnitch`, plus `python3-opensnitch-ui` if you want its popups.
+2. If you had no `opensnitch-ui` when you ran the setup wizard, the wizard changed two settings in `/etc/opensnitchd/default-config.json`: `DefaultAction` to `allow`, and `Server.Address` to empty so the daemon never waits on a UI. Removal does not change them back. If you want OpenSnitch's UI now, set `Server.Address` back to `unix:///tmp/osui.sock`, set `DefaultAction` to whatever you want, then `sudo systemctl restart opensnitch`. If you had the UI at setup, the wizard never touched that file.
+3. Check Deadbolt's rules are gone: `ls /etc/opensnitchd/rules | grep deadbolt` should print nothing.
+
+If you're not keeping it: `sudo apt purge opensnitch python3-opensnitch-ui` if autoremove didn't already take them.
+
+### 5. Leftovers to check by hand
+
+- Canary files. Removal deletes the ones listed in `/var/lib/deadbolt/canaries.txt`. To confirm none are left, for example after a partial source uninstall: `sudo find /home /root -name 0000-household-records.docx -o -name 0000-budget.xlsx -o -name zzzz-scan-0001.jpg -o -name zzzz-tax-return.pdf`. They only go in each user's Documents, Pictures, Desktop, Music, Videos and Downloads folders, so that covers them. Delete what it prints. Deadbolt also listed them in a `.hidden` file in each folder so Dolphin wouldn't show them; removal cleans those lines out too, and if you delete a canary by hand, take its line out of that folder's `.hidden`.
+- The `deadbolt-worker` system user and group. Packages leave them, since that's how distros handle system users. Remove them with `sudo userdel deadbolt-worker`, then `sudo groupdel deadbolt-worker` if the group is still there.
+- Your per-user files: `~/.config/deadbolt/` (window settings) and `~/.config/autostart/deadbolt.desktop` (the tray at login). `rm -r ~/.config/deadbolt ~/.config/autostart/deadbolt.desktop`. Each user who opened Deadbolt has their own copy.
+- Thunar's "Scan with Deadbolt" action, if you added it: in Thunar, Edit, Configure custom actions, select it, delete. Dolphin's and Nautilus's menu entries were package files and are already gone.
+- The inotify watch limit. Deadbolt raised `fs.inotify.max_user_watches` to 524288. The config file goes with the package, but the running value stays until you reboot.
+- After `apt remove` (not purge): `/etc/deadbolt`, `/var/lib/deadbolt` and `/var/log/deadbolt` are still there on purpose. `sudo apt purge deadbolt` later clears them.
+
+Now Deadbolt is gone, ClamAV and OpenSnitch are either removed or running on their own the way your distro ships them, and nothing on your system still points at Deadbolt.
 
 ## Making a release
 
